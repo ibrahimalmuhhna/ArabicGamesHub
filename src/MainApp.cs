@@ -1120,51 +1120,61 @@ namespace ArabicGamesHub
 
                     if (pendingCovers.Count > 0)
                     {
-                        bool anyCoverUpdated = false;
-                        foreach (var covTask in pendingCovers)
+                        foreach (var covItem in pendingCovers)
                         {
-                            string covUrl = covTask[1];
-                            string covDest = covTask[2];
-                            string covTmp = covDest + ".part";
-                            try
+                            string covId = covItem[0];
+                            string covUrl = covItem[1];
+                            string covDest = covItem[2];
+                            Task.Run(delegate
                             {
-                                if (File.Exists(covTmp)) File.Delete(covTmp);
-                                var creq = (HttpWebRequest)WebRequest.Create(covUrl);
-                                creq.Method = "GET";
-                                creq.Timeout = 15000;
-                                creq.ReadWriteTimeout = 15000;
-                                creq.UserAgent = "ArabicGamesHub/1.1";
-                                using (var cresp = (HttpWebResponse)creq.GetResponse())
-                                using (var cs = cresp.GetResponseStream())
-                                using (var fs = new FileStream(covTmp, FileMode.Create, FileAccess.Write, FileShare.None))
+                                string covTmp = covDest + ".part." + Guid.NewGuid().ToString("N");
+                                bool updated = false;
+                                try
                                 {
-                                    cs.CopyTo(fs);
+                                    var creq = (HttpWebRequest)WebRequest.Create(covUrl);
+                                    creq.Method = "GET";
+                                    creq.Timeout = 20000;
+                                    creq.ReadWriteTimeout = 30000;
+                                    creq.UserAgent = "ArabicGamesHub/1.1";
+                                    using (var cresp = (HttpWebResponse)creq.GetResponse())
+                                    using (var cs = cresp.GetResponseStream())
+                                    using (var fs = new FileStream(covTmp, FileMode.Create, FileAccess.Write, FileShare.None))
+                                    {
+                                        cs.CopyTo(fs);
+                                    }
+                                    if (File.Exists(covTmp) && new FileInfo(covTmp).Length > 0)
+                                    {
+                                        _suppressWatcher = true;
+                                        try
+                                        {
+                                            File.Copy(covTmp, covDest, true);
+                                            updated = true;
+                                        }
+                                        finally { _suppressWatcher = false; }
+                                    }
                                 }
-                                if (File.Exists(covTmp) && new FileInfo(covTmp).Length > 0)
+                                catch { }
+                                finally
                                 {
-                                    _suppressWatcher = true;
+                                    try { if (File.Exists(covTmp)) File.Delete(covTmp); } catch { }
+                                }
+                                if (updated)
+                                {
                                     try
                                     {
-                                        File.Copy(covTmp, covDest, true);
-                                        anyCoverUpdated = true;
+                                        Dispatcher.BeginInvoke(new Action(delegate
+                                        {
+                                            string curSel = _selectedPack != null ? _selectedPack.Id : null;
+                                            RefreshFilteredList(curSel);
+                                            if (_selectedPack != null && string.Equals(_selectedPack.Id, covId, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                SelectPack(_selectedPack);
+                                            }
+                                        }));
                                     }
-                                    finally { _suppressWatcher = false; }
+                                    catch { }
                                 }
-                            }
-                            catch { }
-                            finally
-                            {
-                                try { if (File.Exists(covTmp)) File.Delete(covTmp); } catch { }
-                            }
-                        }
-                        if (anyCoverUpdated)
-                        {
-                            Dispatcher.Invoke(new Action(delegate
-                            {
-                                string curSel = _selectedPack != null ? _selectedPack.Id : null;
-                                RefreshFilteredList(curSel);
-                                if (_selectedPack != null) SelectPack(_selectedPack);
-                            }));
+                            });
                         }
                     }
                 }
@@ -2120,6 +2130,7 @@ namespace ArabicGamesHub
         public static void Main(string[] args)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
+            ServicePointManager.DefaultConnectionLimit = 16;
             var app = new Application();
             app.Run(new MainWindow());
         }
