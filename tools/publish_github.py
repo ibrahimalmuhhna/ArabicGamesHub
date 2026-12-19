@@ -120,6 +120,8 @@ def main() -> None:
     diff_chk = subprocess.run([git, "diff", "--cached", "--quiet"], cwd=HUB_ROOT)
     if diff_chk.returncode != 0:
         run([git, "commit", "-m", f"Update Arabization catalog ({len(packs)} games)"])
+    if subprocess.run([git, "ls-remote", "--exit-code", "--heads", "origin", branch], cwd=HUB_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode == 0:
+        run([git, "pull", "--rebase", "origin", branch])
     run([git, "push", "-u", "origin", branch])
 
     # Upload each game's payload.zip to release tag pack-<id> (supports up to 2 GB per pack)
