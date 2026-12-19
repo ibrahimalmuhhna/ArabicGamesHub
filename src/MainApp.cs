@@ -1723,7 +1723,9 @@ namespace ArabicGamesHub
                             done++;
                             if (string.IsNullOrEmpty(entry.Name)) continue; // folder entry
                             string relWin = entry.FullName.Replace('/', '\\').TrimStart('\\');
-                            string destPath = Path.GetFullPath(Path.Combine(gameDir, relWin));
+                            bool isDelta = relWin.EndsWith(".adp", StringComparison.OrdinalIgnoreCase);
+                            string targetRel = isDelta ? relWin.Substring(0, relWin.Length - 4) : relWin;
+                            string destPath = Path.GetFullPath(Path.Combine(gameDir, targetRel));
                             if (!destPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
                             {
                                 throw new InvalidOperationException("مسار غير آمن داخل الأرشيف: " + entry.FullName);
@@ -1731,30 +1733,40 @@ namespace ArabicGamesHub
 
                             Directory.CreateDirectory(Path.GetDirectoryName(destPath));
 
-                            // Backup original file only if it existed before our receipt tracked it
-                            if (File.Exists(destPath) && !existingDeployed.Contains(relWin) && !backedUpSet.Contains(relWin))
+                            var matchFe = pack.Files.FirstOrDefault(f => string.Equals(f.RelPath, targetRel, StringComparison.OrdinalIgnoreCase));
+                            bool alreadyPatched = false;
+                            if (File.Exists(destPath) && matchFe != null && new FileInfo(destPath).Length == matchFe.Size &&
+                                (string.IsNullOrEmpty(matchFe.Sha256) || string.Equals(ComputeSha256(destPath), matchFe.Sha256, StringComparison.OrdinalIgnoreCase)))
                             {
-                                bool isSameAsPayload = false;
-                                var matchFe = pack.Files.FirstOrDefault(f => string.Equals(f.RelPath, relWin, StringComparison.OrdinalIgnoreCase));
-                                if (matchFe != null && new FileInfo(destPath).Length == matchFe.Size &&
-                                    (string.IsNullOrEmpty(matchFe.Sha256) || string.Equals(ComputeSha256(destPath), matchFe.Sha256, StringComparison.OrdinalIgnoreCase)))
-                                {
-                                    isSameAsPayload = true;
-                                }
-                                if (!isSameAsPayload)
-                                {
-                                    string bakFile = Path.Combine(vanillaDir, relWin);
-                                    Directory.CreateDirectory(Path.GetDirectoryName(bakFile));
-                                    File.Copy(destPath, bakFile, true);
-                                    backedUpSet.Add(relWin);
-                                }
+                                alreadyPatched = true;
                             }
 
-                            entry.ExtractToFile(destPath, true);
-                            deployed.Add(relWin);
+                            if (isDelta)
+                            {
+                                if (!alreadyPatched)
+                                {
+                                    ApplyAdpDeltaEntry(entry, targetRel, destPath, vanillaDir, backedUpSet, pack.NameAr);
+                                }
+                            }
+                            else
+                            {
+                                // Backup original file only if it existed before our receipt tracked it
+                                if (File.Exists(destPath) && !existingDeployed.Contains(targetRel) && !backedUpSet.Contains(targetRel))
+                                {
+                                    if (!alreadyPatched)
+                                    {
+                                        string bakFile = Path.Combine(vanillaDir, targetRel);
+                                        Directory.CreateDirectory(Path.GetDirectoryName(bakFile));
+                                        File.Copy(destPath, bakFile, true);
+                                        backedUpSet.Add(targetRel);
+                                    }
+                                }
+                                entry.ExtractToFile(destPath, true);
+                            }
+                            deployed.Add(targetRel);
 
                             int pct = (int)((done * 100.0) / total);
-                            string msg = string.Format("جاري النسخ ({0}/{1}): {2}", done, total, relWin);
+                            string msg = string.Format("جاري التثبيت ({0}/{1}): {2}", done, total, targetRel);
                             Dispatcher.BeginInvoke(new Action(delegate
                             {
                                 _progressBar.Value = pct;
@@ -1839,12 +1851,14 @@ namespace ArabicGamesHub
                     int total = Math.Max(1, filesToRemove.Count);
                     int removed = 0;
                     var touchedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var backedSet = new HashSet<string>(backedUp, StringComparer.OrdinalIgnoreCase);
 
                     for (int i = 0; i < filesToRemove.Count; i++)
                     {
                         string rel = filesToRemove[i];
                         string fp = Path.Combine(gameDir, rel);
-                        if (File.Exists(fp))
+                        string bakChk = Path.Combine(vanillaDir, rel);
+                        if (File.Exists(fp) && !(backedSet.Contains(rel) && File.Exists(bakChk)))
                         {
                             File.Delete(fp);
                             removed++;
@@ -1862,6 +1876,7 @@ namespace ArabicGamesHub
                         string dst = Path.Combine(gameDir, rel);
                         if (File.Exists(bak))
                         {
+                            Dispatcher.BeginInvoke(new Action(delegate { _lblProgress.Text = "جاري استعادة الملف الأصلي: " + rel; }));
                             Directory.CreateDirectory(Path.GetDirectoryName(dst));
                             File.Copy(bak, dst, true);
                             restored++;
@@ -2109,6 +2124,133 @@ namespace ArabicGamesHub
                 return bi;
             }
             catch { return null; }
+        }
+
+        private void ApplyAdpDeltaEntry(ZipArchiveEntry entry, string targetRel, string destPath, string vanillaDir, HashSet<string> backedUpSet, string packName)
+        {
+            using (var zs = entry.Open())
+            using (var br = new BinaryReader(zs))
+            {
+                byte[] magic = br.ReadBytes(4);
+                if (magic.Length != 4 || magic[0] != (byte)'A' || magic[1] != (byte)'D' || magic[2] != (byte)'P' || magic[3] != (byte)'1')
+                {
+                    throw new InvalidDataException("صيغة حزمة دلتا غير صالحة: " + targetRel);
+                }
+                long origSize = (long)br.ReadUInt64();
+                string origSha = BytesToHex(br.ReadBytes(32));
+                long newSize = (long)br.ReadUInt64();
+                string newSha = BytesToHex(br.ReadBytes(32));
+                uint opCount = br.ReadUInt32();
+
+                if (File.Exists(destPath) && new FileInfo(destPath).Length == newSize &&
+                    string.Equals(ComputeSha256(destPath), newSha, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                string bakFile = Path.Combine(vanillaDir, targetRel);
+                string vanillaSource = null;
+                if (File.Exists(bakFile) && new FileInfo(bakFile).Length == origSize &&
+                    string.Equals(ComputeSha256(bakFile), origSha, StringComparison.OrdinalIgnoreCase))
+                {
+                    vanillaSource = bakFile;
+                }
+                else if (File.Exists(destPath) && new FileInfo(destPath).Length == origSize &&
+                    string.Equals(ComputeSha256(destPath), origSha, StringComparison.OrdinalIgnoreCase))
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate { _lblProgress.Text = "جاري أخذ نسخة أصلية: " + targetRel; }));
+                    Directory.CreateDirectory(Path.GetDirectoryName(bakFile));
+                    File.Copy(destPath, bakFile, true);
+                    backedUpSet.Add(targetRel);
+                    vanillaSource = bakFile;
+                }
+
+                if (string.IsNullOrEmpty(vanillaSource))
+                {
+                    throw new InvalidOperationException("ملف اللعبة الأصلي غير مطابق (" + targetRel + "). يُرجى استعادة الملفات الأصلية عبر التحقق من اللعبة في Steam أولاً.");
+                }
+
+                string tmpOut = destPath + ".adp.tmp";
+                if (File.Exists(tmpOut)) File.Delete(tmpOut);
+
+                byte[] buf = new byte[1048576];
+                long written = 0;
+                DateTime lastUi = DateTime.MinValue;
+                try
+                {
+                    using (var srcFs = new FileStream(vanillaSource, FileMode.Open, FileAccess.Read, FileShare.Read, 1048576))
+                    using (var dstFs = new FileStream(tmpOut, FileMode.Create, FileAccess.Write, FileShare.None, 1048576))
+                    using (var sha = SHA256.Create())
+                    {
+                        for (uint opIdx = 0; opIdx < opCount; opIdx++)
+                        {
+                            int op = zs.ReadByte();
+                            if (op < 0) throw new EndOfStreamException("انتهى تدفق دلتا قبل الأوان: " + targetRel);
+                            long rem;
+                            bool fromOrig;
+                            if (op == 0)
+                            {
+                                long srcOff = (long)br.ReadUInt64();
+                                rem = (long)br.ReadUInt64();
+                                srcFs.Seek(srcOff, SeekOrigin.Begin);
+                                fromOrig = true;
+                            }
+                            else if (op == 1)
+                            {
+                                rem = (long)br.ReadUInt64();
+                                fromOrig = false;
+                            }
+                            else
+                            {
+                                throw new InvalidDataException("أمر دلتا غير معروف (" + op + ") في: " + targetRel);
+                            }
+
+                            while (rem > 0)
+                            {
+                                int want = (int)Math.Min(buf.Length, rem);
+                                int n = fromOrig ? srcFs.Read(buf, 0, want) : zs.Read(buf, 0, want);
+                                if (n <= 0) throw new EndOfStreamException("فشلت قراءة البيانات أثناء تركيب: " + targetRel);
+                                dstFs.Write(buf, 0, n);
+                                sha.TransformBlock(buf, 0, n, null, 0);
+                                rem -= n;
+                                written += n;
+
+                                if ((DateTime.Now - lastUi).TotalMilliseconds >= 150)
+                                {
+                                    lastUi = DateTime.Now;
+                                    int p = newSize > 0 ? (int)Math.Min(100.0, (written * 100.0) / newSize) : 0;
+                                    Dispatcher.BeginInvoke(new Action(delegate
+                                    {
+                                        _progressBar.Value = p;
+                                        _lblProgress.Text = string.Format("جاري تركيب {0}: {1} ({2}%)", packName, targetRel, p);
+                                    }));
+                                }
+                            }
+                        }
+                        sha.TransformFinalBlock(new byte[0], 0, 0);
+                        string actualSha = BytesToHex(sha.Hash);
+                        if (written != newSize || !string.Equals(actualSha, newSha, StringComparison.OrdinalIgnoreCase))
+                        {
+                            throw new InvalidDataException("فشل التحقق من SHA-256 بعد إعادة بناء: " + targetRel);
+                        }
+                    }
+
+                    if (File.Exists(destPath)) File.Delete(destPath);
+                    File.Move(tmpOut, destPath);
+                }
+                catch
+                {
+                    try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch { }
+                    throw;
+                }
+            }
+        }
+
+        private static string BytesToHex(byte[] bytes)
+        {
+            var sb = new StringBuilder(bytes.Length * 2);
+            for (int i = 0; i < bytes.Length; i++) sb.Append(bytes[i].ToString("x2"));
+            return sb.ToString();
         }
 
         private static string ComputeSha256(string filePath)

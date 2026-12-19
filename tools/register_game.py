@@ -5,7 +5,14 @@ import hashlib
 import json
 import os
 import shutil
+import sys
+import tempfile
 import zipfile
+
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+import adp_tool
 
 HUB_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PACKS_DIR = os.path.join(HUB_ROOT, "packs")
@@ -120,13 +127,13 @@ def register_pack(args: argparse.Namespace) -> None:
     if not pairs:
         raise RuntimeError("No files found to package!")
 
+    delta_root = os.path.abspath(args.delta_from) if getattr(args, "delta_from", "") else ""
     zip_path = os.path.join(pack_dir, "payload.zip")
     files_meta = []
     total_bytes = 0
     # Use ZIP_DEFLATED level 6 cleanly (fast + good compression even for text/mods/uncompressed UE4 paks)
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    with tempfile.TemporaryDirectory() as tmp_d, zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for rel_posix, abs_p in pairs:
-            zf.write(abs_p, arcname=rel_posix)
             sz = os.path.getsize(abs_p)
             total_bytes += sz
             files_meta.append({
@@ -134,6 +141,21 @@ def register_pack(args: argparse.Namespace) -> None:
                 "size": sz,
                 "sha256": sha256_file(abs_p),
             })
+
+            used_delta = False
+            if delta_root and sz >= 1024 * 1024:
+                c1 = os.path.join(delta_root, rel_posix.replace("/", os.sep))
+                c2 = os.path.join(delta_root, os.path.basename(abs_p))
+                orig_p = c1 if os.path.isfile(c1) else (c2 if os.path.isfile(c2) else "")
+                if orig_p and os.path.isfile(orig_p):
+                    adp_p = os.path.join(tmp_d, os.path.basename(abs_p) + ".adp")
+                    lit_b, cpy_b = adp_tool.build_delta(orig_p, abs_p, adp_p)
+                    if os.path.getsize(adp_p) < sz * 0.85:
+                        zf.write(adp_p, arcname=rel_posix + ".adp")
+                        used_delta = True
+                        print(f"  [delta] {rel_posix}: {sz:,} B -> {os.path.getsize(adp_p):,} B adp (lit={lit_b:,}, copy={cpy_b:,})")
+            if not used_delta:
+                zf.write(abs_p, arcname=rel_posix)
 
     cover_name = ""
     if args.cover and os.path.isfile(args.cover):
@@ -186,6 +208,7 @@ def main() -> None:
     reg.add_argument("--steam-launch-hint", default="", help="Optional instructions or Steam Launch Options template ({DIR} replaced by game path)")
     reg.add_argument("--summary-ar", required=True, help="Concise Arabic summary of what is Arabized")
     reg.add_argument("--cover", default="", help="Optional path to cover PNG/JPG")
+    reg.add_argument("--delta-from", default="", help="Optional vanilla backup folder to pack .adp binary deltas instead of full multi-GB files")
 
     sub.add_parser("sync", help="Rescan packs/ and regenerate registry.json")
 

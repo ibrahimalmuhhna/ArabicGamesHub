@@ -1,0 +1,47 @@
+{
+  "id": "rdr1",
+  "name_ar": "ريد ديد ريدمبشن",
+  "name_en": "Red Dead Redemption",
+  "version": "1.0.0",
+  "engine": "RAGE (PC)",
+  "steam_appid": "2668510",
+  "default_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Red Dead Redemption",
+  "launch_exe": "PlayRDR.exe",
+  "steam_direct": true,
+  "steam_launch_hint": "",
+  "summary_ar": "تعريب شامل للعبة Red Dead Redemption وطور Undead Nightmare يشمل القصة والمهام الجانبية والحوارات والقوائم (35,157 نص بلف وربط عربي أصيل) + تعريب الشعار الرئيسي و45 إعلاناً صحفياً و78 ملصق مطلوب/مفقود ولافتات المحلات وصناديق الذخيرة والكتب.",
+  "payload_zip": "payload.zip",
+  "payload_zip_bytes": 72788206,
+  "payload_zip_sha256": "a9ea68b33795e429b4ba1f6797231600d59b5d6eed2101cd210a14cfe09a76b3",
+  "cover": "cover.png",
+  "added_at": "2026-12-19T21:40:54+03:00",
+  "total_files": 5,
+  "total_bytes": 2636661504,
+  "files": [
+    {
+      "rel": "game\\flash.rpf",
+      "size": 203633344,
+      "sha256": "89de5aff6e958f4f8a74895a23545e079964b46da8e1d5ffad86607698a8727c"
+    },
+    {
+      "rel": "game\\fonts.rpf",
+      "size": 1339248,
+      "sha256": "4320470f4218d6b5ce429d33d9c0c7032da34838a7f1a534e9bdf7631c1f8e92"
+    },
+    {
+      "rel": "game\\fragments.rpf",
+      "size": 2008799936,
+      "sha256": "072a9c6243886a48613d1b75386af4570e4437907f86784636022ab8cc040033"
+    },
+    {
+      "rel": "game\\mapres.rpf",
+      "size": 323403312,
+      "sha256": "084838cebd50f85f096f074cfc1dac37e4b6a2546f57a833c3f945fd03ff4974"
+    },
+    {
+      "rel": "game\\strings_d11generic.rpf",
+      "size": 99485664,
+      "sha256": "b1a82dcf3b579a5b2f7d7081a55415f92836768a07c31fe968386671397b8669"
+    }
+  ]
+}
