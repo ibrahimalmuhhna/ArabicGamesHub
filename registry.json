@@ -1,6 +1,6 @@
 {
   "hub_version": "1.1",
-  "updated_at": "2026-12-19T21:44:14+03:00",
+  "updated_at": "2026-12-19T22:05:53+03:00",
   "games": [
     {
       "id": "khazan",
@@ -17,12 +17,12 @@
       "id": "rdr1",
       "name_ar": "ريد ديد ريدمبشن",
       "name_en": "Red Dead Redemption",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "steam_appid": "2668510",
       "pack_dir": "rdr1",
       "total_files": 5,
-      "total_bytes": 2636661504,
-      "added_at": "2026-12-19T21:40:54+03:00"
+      "total_bytes": 2636497664,
+      "added_at": "2026-12-19T22:05:37+03:00"
     },
     {
       "id": "stardew-valley",
