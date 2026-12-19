@@ -1,0 +1,28 @@
+{
+  "hub_version": "1.1",
+  "updated_at": "2026-12-19T20:59:18+03:00",
+  "games": [
+    {
+      "id": "khazan",
+      "name_ar": "خازان: الهائج الأول",
+      "name_en": "The First Berserker: Khazan",
+      "version": "1.0.0",
+      "steam_appid": "2680010",
+      "pack_dir": "khazan",
+      "total_files": 1,
+      "total_bytes": 71796229,
+      "added_at": "2026-12-19T02:31:34+03:00"
+    },
+    {
+      "id": "stardew-valley",
+      "name_ar": "وادي ستارديو (Stardew Valley)",
+      "name_en": "Stardew Valley",
+      "version": "1.1.0",
+      "steam_appid": "413150",
+      "pack_dir": "stardew-valley",
+      "total_files": 289,
+      "total_bytes": 14705395,
+      "added_at": "2026-12-19T02:26:14+03:00"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Large archives live in GitHub Releases (supports up to 2 GB/file cleanly)
+packs/*/payload.zip
+packs/*/payload.zip.part
+backups/
+state.json
+__pycache__/
+*.pyc
+src/app.ico

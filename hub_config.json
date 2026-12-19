@@ -1,0 +1,6 @@
+{
+  "github_repo": "ibrahimalmuhhna/ArabicGamesHub",
+  "branch": "main",
+  "catalog_url": "https://raw.githubusercontent.com/ibrahimalmuhhna/ArabicGamesHub/main/catalog.json",
+  "auto_sync_on_startup": true
+}
