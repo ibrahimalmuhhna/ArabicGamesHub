@@ -151,9 +151,10 @@ def main() -> None:
     hub_tag = "hub-latest"
     hub_rel = subprocess.run([gh, "release", "view", hub_tag, "--repo", repo], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if hub_rel.returncode != 0:
-        run([gh, "release", "create", hub_tag, exe_p, rg.CONFIG_PATH, "--repo", repo, "--title", "ArabicGamesHub (Latest)", "--notes", "Standalone Arabic Games Installer & Auto-Updater"])
+        run([gh, "release", "create", hub_tag, exe_p, rg.CONFIG_PATH, "--repo", repo, "--title", "ArabicGamesHub (Latest)", "--notes", "Standalone Arabic Games Installer & Auto-Updater", "--latest"])
     else:
         run([gh, "release", "upload", hub_tag, exe_p, rg.CONFIG_PATH, "--repo", repo, "--clobber"])
+        run([gh, "release", "edit", hub_tag, "--repo", repo, "--latest"])
 
     print(f"\nPublished successfully -> https://github.com/{repo}")
     print(f"Users only need ArabicGamesHub.exe (from Releases -> hub-latest); all future games sync from {catalog_url} automatically!")
