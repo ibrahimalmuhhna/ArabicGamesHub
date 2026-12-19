@@ -40,6 +40,7 @@ def run(cmd: list[str], cwd: str = HUB_ROOT, check: bool = True) -> subprocess.C
 
 def embed_catalog_url_in_source(catalog_url: str) -> None:
     cs_path = os.path.join(HUB_ROOT, "src", "MainApp.cs")
+    exe_path = os.path.join(HUB_ROOT, "ArabicGamesHub.exe")
     txt = open(cs_path, "r", encoding="utf-8").read()
     new_txt, n = re.subn(
         r'private const string EmbeddedCatalogUrl = "[^"]*";',
@@ -47,8 +48,11 @@ def embed_catalog_url_in_source(catalog_url: str) -> None:
         txt,
         count=1,
     )
+    need_build = not os.path.isfile(exe_path) or os.path.getmtime(cs_path) > os.path.getmtime(exe_path)
     if n == 1 and new_txt != txt:
         open(cs_path, "w", encoding="utf-8").write(new_txt)
+        need_build = True
+    if need_build:
         run(["powershell", "-ExecutionPolicy", "Bypass", "-File", os.path.join(HUB_ROOT, "src", "build.ps1")])
 
 
